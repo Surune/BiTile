@@ -46,7 +46,6 @@ public class UI_MainGame : MonoBehaviour
         {
             await PlayChapterUnlock(Definitions.GameMode.Normal, clearedChapter + 1);
         }
-        await PlayChapterUnlock(Definitions.GameMode.Hard, clearedChapter);
     }
 
     private async Task PlayChapterUnlock(Definitions.GameMode mode, int chapter)

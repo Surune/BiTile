@@ -54,12 +54,7 @@ public class SteamManager : MonoBehaviour {
 	}
 
 	public static void UnlockAchievement(string achievementId) {
-		if (!Initialized) {
-			return;
-		}
-
-		SteamUserStats.SetAchievement(achievementId);
-		SteamUserStats.StoreStats();
+		return;
 	}
 
 	public static void SetNormalStageProgress(int stage) {
