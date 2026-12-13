@@ -19,7 +19,10 @@ public class UI_Lobby : MonoBehaviour
 
     private void Awake()
     {
-        quitButton.onClick.AddListener(Application.Quit);
+        if (DisplayModeManager.IsMobile)
+            quitButton.gameObject.SetActive(false);
+        else
+            quitButton.onClick.AddListener(Application.Quit);
         startButton.onClick.AddListener(OnGameStart);
         creditButton.onClick.AddListener(OnCreditButton);
         optionButton.onClick.AddListener(OnOptionButton);

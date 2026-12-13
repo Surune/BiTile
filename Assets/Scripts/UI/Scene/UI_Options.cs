@@ -10,6 +10,8 @@ public class UI_Options : MonoBehaviour
     [SerializeField] private InputActionReference backAction;
     
     [Header("Display")]
+    [SerializeField] private GameObject resolutionRow;
+    [SerializeField] private GameObject displayRow;
     [SerializeField] private Button windowButton;
     [SerializeField] private Button fullscreenButton;
     [SerializeField] private Button resolutionLeftButton;
@@ -42,15 +44,28 @@ public class UI_Options : MonoBehaviour
         resetButton.onClick.AddListener(OpenResetConfirmation);
         bgmSlider.onValueChanged.AddListener(OnBgmSlider);
         sfxSlider.onValueChanged.AddListener(OnSfxSlider);
+        if (DisplayModeManager.IsMobile)
+        {
+            resolutionRow.SetActive(false);
+            displayRow.SetActive(false);
+        }
+        else
+        {
+            InitDisplayControls();
+        }
+
+        InitLanguageButtons();
+        resetConfirmationPopup = Instantiate(resetConfirmationPopupPrefab, transform);
+        Open();
+    }
+
+    private void InitDisplayControls()
+    {
         windowButton.onClick.AddListener(() => SetFullScreen(false));
         fullscreenButton.onClick.AddListener(() => SetFullScreen(true));
         resolutionLeftButton.onClick.AddListener(OnResolutionLeftButton);
         resolutionRightButton.onClick.AddListener(OnResolutionRightButton);
         DisplayModeManager.Changed += RefreshDisplayModeButtons;
-        InitLanguageButtons();
-        resetConfirmationPopup = Instantiate(resetConfirmationPopupPrefab, transform);
-
-        Open();
     }
 
     private void OnEnable()
@@ -83,7 +98,8 @@ public class UI_Options : MonoBehaviour
         sfxSlider.SetValueWithoutNotify(GameManager.Instance.Sound.SfxVolume);
         UpdateBgmValue(GameManager.Instance.Sound.BgmVolume);
         UpdateSfxValue(GameManager.Instance.Sound.SfxVolume);
-        RefreshDisplayModeButtons();
+        if (!DisplayModeManager.IsMobile)
+            RefreshDisplayModeButtons();
         gameObject.SetActive(true);
     }
 

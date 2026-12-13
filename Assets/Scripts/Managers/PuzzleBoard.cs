@@ -182,6 +182,13 @@ public class PuzzleBoard : MonoBehaviour
         
         hintButton.onClick.AddListener(ShowHint);
 
+        if (DisplayModeManager.IsMobile)
+        {
+            undoButtonKey.KeyImage.enabled = false;
+            redoButtonKey.KeyImage.enabled = false;
+            resetButtonKey.KeyImage.enabled = false;
+        }
+
         resetButtonKey.Button.onClick.AddListener(Retry);
         OnOffResetButton(false);
 

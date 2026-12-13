@@ -3,6 +3,8 @@ using UnityEngine;
 
 public static class DisplayModeManager
 {
+    public static bool IsMobile => Application.isMobilePlatform;
+
     private const string FullScreenKey = "FullScreen";
     private const string ResolutionIndexKey = "ResolutionIndex";
     private const int DefaultResolutionIndex = 2;
@@ -44,6 +46,11 @@ public static class DisplayModeManager
 
     public static void Init()
     {
+        Application.targetFrameRate = 60;
+
+        if (IsMobile)
+            return;
+
 #if UNITY_WEBGL && !UNITY_EDITOR
         // The Web template owns the canvas resolution and initial fullscreen state.
         isFullScreen = Screen.fullScreen;
@@ -56,6 +63,9 @@ public static class DisplayModeManager
 
     public static void ToggleFullScreen()
     {
+        if (IsMobile)
+            return;
+
         SetFullScreen(!IsFullScreen);
     }
 

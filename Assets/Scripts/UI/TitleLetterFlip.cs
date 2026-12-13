@@ -44,10 +44,10 @@ public class TitleLetterFlip : MonoBehaviour
     {
         if (isRotating || SceneManager.GetSceneByName(Definitions.OptionSceneName).isLoaded ||
             SceneManager.GetSceneByName(Definitions.CreditsSceneName).isLoaded ||
-            !Mouse.current.leftButton.wasPressedThisFrame)
+            !Pointer.current.press.wasPressedThisFrame)
             return;
 
-        var ray = titleCamera.ScreenPointToRay(Mouse.current.position.ReadValue());
+        var ray = titleCamera.ScreenPointToRay(Pointer.current.position.ReadValue());
         var hitIndex = -1;
         var nearestDistance = float.PositiveInfinity;
 

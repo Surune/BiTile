@@ -58,6 +58,10 @@ sysinfo.txt
 # Builds
 *.apk
 *.aab
+*.keystore
+*.jks
+*.dpapi
+*.p12
 *.unitypackage
 *.app
 

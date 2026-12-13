@@ -9,7 +9,7 @@ using Debug = UnityEngine.Debug;
 
 public static class BuildScript
 {
-    private const string BuildInfoPath = "Builds/build_info.txt";
+    private const string BuildInfoPath = "Assets/Resources/build_info.txt";
     private const int GitHashLength = 12;
 
     [MenuItem("Build/Build Windows", false, 101)]
@@ -24,13 +24,88 @@ public static class BuildScript
         Build(BuildTarget.StandaloneOSX);
     }
 
+    [MenuItem("Build/Android/Test APK", false, 301)]
+    public static void BuildAndroidApk() => BuildAndroid(false);
+
+    [MenuItem("Build/Android/Release AAB", false, 302)]
+    public static void BuildAndroidBundle() => BuildAndroid(true);
+
+    [MenuItem("Build/iOS/Xcode Project", false, 401)]
+    public static void BuildIOS() => Build(BuildTarget.iOS);
+
+    private static void BuildAndroid(bool bundle)
+    {
+        var previousBundle = EditorUserBuildSettings.buildAppBundle;
+        var previousExport = EditorUserBuildSettings.exportAsGoogleAndroidProject;
+        var customSigning = PlayerSettings.Android.useCustomKeystore;
+        var previousKeystore = PlayerSettings.Android.keystoreName;
+        var previousAlias = PlayerSettings.Android.keyaliasName;
+        var storePassword = PlayerSettings.Android.keystorePass;
+        var aliasPassword = PlayerSettings.Android.keyaliasPass;
+        try
+        {
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            EditorUserBuildSettings.buildAppBundle = bundle;
+            PlayerSettings.Android.useCustomKeystore = bundle;
+            if (bundle)
+                ConfigureUploadKey();
+
+            Build(BuildTarget.Android);
+        }
+        finally
+        {
+            EditorUserBuildSettings.buildAppBundle = previousBundle;
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = previousExport;
+            PlayerSettings.Android.useCustomKeystore = customSigning;
+            PlayerSettings.Android.keystoreName = previousKeystore;
+            PlayerSettings.Android.keyaliasName = previousAlias;
+            PlayerSettings.Android.keystorePass = storePassword;
+            PlayerSettings.Android.keyaliasPass = aliasPassword;
+        }
+    }
+
+    private static void ConfigureUploadKey()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var directory = Path.Combine(home, ".android", "Nitromite");
+        PlayerSettings.Android.keystoreName = Path.Combine(directory, "flipover.keystore");
+        PlayerSettings.Android.keyaliasName = "flipover";
+
+#if UNITY_EDITOR_WIN
+        if (File.Exists(Path.Combine(directory, "flipover.dpapi")))
+        {
+            // Read only through a private pipe. Never put the password in arguments or logs.
+            using var process = Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                Arguments = "-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; " +
+                            "$s=Get-Content -LiteralPath (Join-Path $HOME '.android/Nitromite/flipover.dpapi') | ConvertTo-SecureString; " +
+                            "[Console]::Write([Net.NetworkCredential]::new('', $s).Password)\"",
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            var password = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException("Windows could not unlock the FLIP OVER upload key.");
+
+            PlayerSettings.Android.keystorePass = password;
+            PlayerSettings.Android.keyaliasPass = password;
+            return;
+        }
+#endif
+        if (UnityEngine.Application.isBatchMode)
+        {
+            PlayerSettings.Android.keystorePass = Environment.GetEnvironmentVariable("ANDROID_KEYSTORE_PASS");
+            PlayerSettings.Android.keyaliasPass = Environment.GetEnvironmentVariable("ANDROID_KEYALIAS_PASS");
+        }
+    }
+
     private static void Build(BuildTarget buildTarget)
     {
         var gitHash = GetGitHash();
         var buildPath = GetBuildPath(buildTarget, gitHash);
-
-        WriteGitHash(gitHash);
-        AssetDatabase.ImportAsset(BuildInfoPath);
 
         var fullBuildPath = Path.IsPathRooted(buildPath) ? buildPath : Path.Combine(ProjectPath, buildPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullBuildPath));
@@ -40,7 +115,19 @@ public static class BuildScript
             .Select(scene => scene.path)
             .ToArray();
 
-        var report = BuildPipeline.BuildPlayer(scenes, fullBuildPath, buildTarget, BuildOptions.None);
+        var originalInfo = File.ReadAllBytes(BuildInfoPath);
+        BuildReport report;
+        try
+        {
+            File.WriteAllText(BuildInfoPath, gitHash);
+            AssetDatabase.ImportAsset(BuildInfoPath);
+            report = BuildPipeline.BuildPlayer(scenes, fullBuildPath, buildTarget, BuildOptions.None);
+        }
+        finally
+        {
+            File.WriteAllBytes(BuildInfoPath, originalInfo);
+            AssetDatabase.ImportAsset(BuildInfoPath);
+        }
         if (report.summary.result != BuildResult.Succeeded)
         {
             throw new Exception($"Build failed: {report.summary.result}");
@@ -55,16 +142,12 @@ public static class BuildScript
             CreateMacOSZip(report.summary.outputPath);
         }
 
-        OpenBuildFolder(buildTarget, report.summary.outputPath);
+        if (!UnityEngine.Application.isBatchMode)
+            OpenBuildFolder(buildTarget, report.summary.outputPath);
         Debug.Log($"Build Succeeded: {report.summary.outputPath}");
     }
 
     private static string ProjectPath => Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, ".."));
-
-    private static void WriteGitHash(string gitHash)
-    {
-        File.WriteAllText(Path.Combine(ProjectPath, BuildInfoPath), gitHash);
-    }
 
     private static string GetGitHash()
     {
@@ -104,7 +187,9 @@ public static class BuildScript
         var folderName = $"{projectName}_{DateTime.Now:yyyyMMdd}_{PlayerSettings.bundleVersion}_{gitHash}";
         return buildTarget switch
         {
-            BuildTarget.Android => $"Builds/Android/{folderName}/{projectName}.apk",
+            BuildTarget.Android => $"Builds/Android/{folderName}/{projectName}." +
+                                   (EditorUserBuildSettings.buildAppBundle ? "aab" : "apk"),
+            BuildTarget.iOS => $"Builds/iOS/{folderName}/Xcode",
             BuildTarget.StandaloneOSX => $"Builds/macOS/{folderName}/{projectName}.app",
             BuildTarget.StandaloneWindows => $"Builds/Windows/{folderName}/{projectName}.exe",
             BuildTarget.StandaloneWindows64 => $"Builds/Windows/{folderName}/{projectName}.exe",
