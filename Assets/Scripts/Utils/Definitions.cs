@@ -64,8 +64,6 @@ public static class Definitions
         // TUTORIAL
         TUTORIAL_BASE = 1000,
         TUTORIAL_COUNT,
-        TUTORIAL_UNDO,
-        TUTORIAL_HINT,
         TUTORIAL_SOLVE,
         TUTORIAL_SIZE,
         TUTORIAL_PLUS,
