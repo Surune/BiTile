@@ -5,6 +5,7 @@ using UnityEngine.UI;
 public class UI_Options : UI_OptionsBase
 {
     [Header("Display")]
+    [SerializeField] private GameObject displayModeRow;
     [SerializeField] private Button windowButton;
     [SerializeField] private Button fullscreenButton;
     [SerializeField] private Button resolutionLeftButton;
@@ -22,8 +23,12 @@ public class UI_Options : UI_OptionsBase
         InitVolumeSlider(bgmSlider, bgmValue, Sound.BgmVolume, Sound.SetBgmVolume);
         InitVolumeSlider(sfxSlider, sfxValue, Sound.SfxVolume, Sound.SetSfxVolume);
 
+#if TAPFUN
+        displayModeRow.SetActive(false);
+#else
         InitDisplayButton(windowButton, () => DisplayModeManager.SetFullScreen(false));
         InitDisplayButton(fullscreenButton, () => DisplayModeManager.SetFullScreen(true));
+#endif
         InitDisplayButton(resolutionLeftButton, DisplayModeManager.SelectPreviousResolution);
         InitDisplayButton(resolutionRightButton, DisplayModeManager.SelectNextResolution);
 
@@ -55,8 +60,10 @@ public class UI_Options : UI_OptionsBase
 
     private void RefreshDisplayModeButtons()
     {
+#if !TAPFUN
         windowButton.interactable = DisplayModeManager.IsFullScreen;
         fullscreenButton.interactable = !DisplayModeManager.IsFullScreen;
+#endif
         resolutionLeftButton.interactable = DisplayModeManager.CanSelectPreviousResolution;
         resolutionRightButton.interactable = DisplayModeManager.CanSelectNextResolution;
         resolutionValue.text = DisplayModeManager.ResolutionLabel;

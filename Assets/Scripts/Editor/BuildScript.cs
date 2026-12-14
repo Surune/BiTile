@@ -11,12 +11,16 @@ public static class BuildScript
 {
     private const string BuildInfoPath = "Assets/Resources/build_info.txt";
     private const int GitHashLength = 12;
+    private const string TapFunTitle = "FLIP OVER";
 
     [MenuItem("Build/Build Windows", false, 101)]
     public static void BuildWindows()
     {
         Build(BuildTarget.StandaloneWindows64);
     }
+
+    [MenuItem("Build/Build TapFun", false, 102)]
+    public static void BuildTapFun() => Build(BuildTarget.StandaloneWindows64, tapFun: true);
 
     [MenuItem("Build/Build macOS", false, 201)]
     public static void BuildMacOS()
@@ -102,10 +106,10 @@ public static class BuildScript
         }
     }
 
-    private static void Build(BuildTarget buildTarget)
+    private static void Build(BuildTarget buildTarget, bool tapFun = false)
     {
         var gitHash = GetGitHash();
-        var buildPath = GetBuildPath(buildTarget, gitHash);
+        var buildPath = GetBuildPath(buildTarget, gitHash, tapFun);
 
         var fullBuildPath = Path.IsPathRooted(buildPath) ? buildPath : Path.Combine(ProjectPath, buildPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullBuildPath));
@@ -121,7 +125,14 @@ public static class BuildScript
         {
             File.WriteAllText(BuildInfoPath, gitHash);
             AssetDatabase.ImportAsset(BuildInfoPath);
-            report = BuildPipeline.BuildPlayer(scenes, fullBuildPath, buildTarget, BuildOptions.None);
+            BuildPlayerOptions options = default;
+            options.scenes = scenes;
+            options.locationPathName = fullBuildPath;
+            options.target = buildTarget;
+            options.targetGroup = BuildPipeline.GetBuildTargetGroup(buildTarget);
+            if (tapFun)
+                options.extraScriptingDefines = new[] { "TAPFUN", "DISABLESTEAMWORKS" };
+            report = BuildPipeline.BuildPlayer(options);
         }
         finally
         {
@@ -135,7 +146,7 @@ public static class BuildScript
 
         if (buildTarget == BuildTarget.StandaloneWindows || buildTarget == BuildTarget.StandaloneWindows64)
         {
-            CreateWindowsZip(report.summary.outputPath);
+            CreateWindowsZip(report.summary.outputPath, tapFun);
         }
         else if (buildTarget == BuildTarget.StandaloneOSX)
         {
@@ -174,10 +185,17 @@ public static class BuildScript
         return output.Trim();
     }
 
-    private static string GetBuildPath(BuildTarget buildTarget, string gitHash)
+    private static string GetBuildPath(BuildTarget buildTarget, string gitHash, bool tapFun)
     {
         var args = Environment.GetCommandLineArgs();
         var buildPathIndex = Array.IndexOf(args, "-buildPath");
+        if (tapFun)
+        {
+            var outputRoot = buildPathIndex >= 0 ? args[buildPathIndex + 1] : "Builds/TapFun";
+            var package = $"{TapFunTitle}_TapFun_{DateTime.Now:yyyyMMdd}_{PlayerSettings.bundleVersion}_{gitHash}";
+            return Path.Combine(outputRoot, package, TapFunTitle, $"{TapFunTitle}.exe");
+        }
+
         if (buildPathIndex >= 0)
         {
             return args[buildPathIndex + 1];
@@ -236,21 +254,32 @@ public static class BuildScript
         Debug.Log($"macOS ZIP created: {zipPath}\n{output.Trim()}");
     }
 
-    private static void CreateWindowsZip(string exePath)
+    private static void CreateWindowsZip(string exePath, bool tapFun)
     {
         var buildFolderPath = Path.GetDirectoryName(exePath);
-        var zipPath = $"{buildFolderPath}.zip";
+        var zipPath = tapFun ? $"{Path.GetDirectoryName(buildFolderPath)}.zip" : $"{buildFolderPath}.zip";
 
         if (File.Exists(zipPath))
         {
             File.Delete(zipPath);
         }
 
-        ZipFile.CreateFromDirectory(
-            buildFolderPath,
-            zipPath,
-            CompressionLevel.Optimal,
-            false);
+        if (tapFun)
+        {
+            using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
+            foreach (var file in Directory.EnumerateFiles(buildFolderPath, "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(buildFolderPath, file).Replace('\\', '/');
+                if (relative.Contains("DoNotShip/") || Path.GetFileName(file) == "steam_api64.dll")
+                    continue;
+
+                archive.CreateEntryFromFile(file, $"{TapFunTitle}/{relative}", CompressionLevel.Optimal);
+            }
+        }
+        else
+        {
+            ZipFile.CreateFromDirectory(buildFolderPath, zipPath, CompressionLevel.Optimal, false);
+        }
 
         Debug.Log($"Windows ZIP created: {zipPath}");
     }

@@ -47,10 +47,12 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+#if !TAPFUN
         if (toggleFullscreen.action.WasPressedThisFrame())
         {
             DisplayModeManager.ToggleFullScreen();
         }
+#endif
 
         if (toggleCursor.action.WasPressedThisFrame())
         {

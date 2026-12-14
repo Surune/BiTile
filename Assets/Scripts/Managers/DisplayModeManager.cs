@@ -55,7 +55,11 @@ public static class DisplayModeManager
         // The Web template owns the canvas resolution and initial fullscreen state.
         isFullScreen = Screen.fullScreen;
 #else
+#if TAPFUN
+        isFullScreen = true;
+#else
         isFullScreen = PlayerPrefs.GetInt(FullScreenKey, Convert.ToInt32(Screen.fullScreen)) == 1;
+#endif
         resolutionIndex = PlayerPrefs.GetInt(ResolutionIndexKey, DefaultResolutionIndex);
         Apply();
 #endif
@@ -73,8 +77,10 @@ public static class DisplayModeManager
     {
         isFullScreen = fullScreen;
         Apply();
+#if !TAPFUN
         PlayerPrefs.SetInt(FullScreenKey, Convert.ToInt32(fullScreen));
         PlayerPrefs.Save();
+#endif
         Changed();
     }
 

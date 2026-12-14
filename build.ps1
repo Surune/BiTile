@@ -1,6 +1,6 @@
 param(
     [string]$UnityPath = "",
-    [ValidateSet("StandaloneWindows64", "StandaloneOSX", "Android", "AndroidAAB", "iOS")]
+    [ValidateSet("StandaloneWindows64", "TapFun", "StandaloneOSX", "Android", "AndroidAAB", "iOS")]
     [string]$BuildTarget = "StandaloneWindows64",
     [string]$BuildPath = ""
 )
@@ -19,12 +19,17 @@ if (!$UnityPath) {
 
 $method = switch ($BuildTarget) {
     "StandaloneWindows64" { "BuildWindows" }
+    "TapFun"              { "BuildTapFun" }
     "StandaloneOSX"       { "BuildMacOS" }
     "Android"             { "BuildAndroidApk" }
     "AndroidAAB"          { "BuildAndroidBundle" }
     "iOS"                 { "BuildIOS" }
 }
-$platform = if ($BuildTarget -eq "AndroidAAB") { "Android" } else { $BuildTarget }
+$platform = switch ($BuildTarget) {
+    "TapFun"     { "Win64" }
+    "AndroidAAB" { "Android" }
+    default      { $BuildTarget }
+}
 $logPath = "$ProjectPath/Logs/Build-$BuildTarget.log"
 New-Item -ItemType Directory -Force -Path "$ProjectPath/Logs" | Out-Null
 Write-Host "Building $BuildTarget with $UnityPath. Log: $logPath"
