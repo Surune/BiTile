@@ -1,17 +1,10 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class UI_Options : MonoBehaviour
+public class UI_Options : UI_OptionsBase
 {
-    [SerializeField] private Button closeButton;
-    [SerializeField] private InputActionReference backAction;
-    
     [Header("Display")]
-    [SerializeField] private GameObject resolutionRow;
-    [SerializeField] private GameObject displayRow;
     [SerializeField] private Button windowButton;
     [SerializeField] private Button fullscreenButton;
     [SerializeField] private Button resolutionLeftButton;
@@ -23,142 +16,41 @@ public class UI_Options : MonoBehaviour
     [SerializeField] private TMP_Text bgmValue;
     [SerializeField] private Slider sfxSlider;
     [SerializeField] private TMP_Text sfxValue;
-    
-    [Header("Localization")]
-    [SerializeField] private Transform languageButtons;
-    [SerializeField] private UI_LanguageButton languageButton;
-    
-    [Header("Savefile")]
-    [SerializeField] private Button resetButton;
-    [SerializeField] private UI_ResetConfirmationPopup resetConfirmationPopupPrefab;
 
-    private UI_ResetConfirmationPopup resetConfirmationPopup;
-
-    private bool isTransitioning;
-    private InputAction backInputAction;
-
-    private void Awake()
+    protected override void InitControls()
     {
-        closeButton.onClick.AddListener(Close);
-        backInputAction = backAction.action.Clone();
-        resetButton.onClick.AddListener(OpenResetConfirmation);
-        bgmSlider.onValueChanged.AddListener(OnBgmSlider);
-        sfxSlider.onValueChanged.AddListener(OnSfxSlider);
-        if (DisplayModeManager.IsMobile)
-        {
-            resolutionRow.SetActive(false);
-            displayRow.SetActive(false);
-        }
-        else
-        {
-            InitDisplayControls();
-        }
+        InitVolumeSlider(bgmSlider, bgmValue, Sound.BgmVolume, Sound.SetBgmVolume);
+        InitVolumeSlider(sfxSlider, sfxValue, Sound.SfxVolume, Sound.SetSfxVolume);
 
-        InitLanguageButtons();
-        resetConfirmationPopup = Instantiate(resetConfirmationPopupPrefab, transform);
-        Open();
-    }
+        InitDisplayButton(windowButton, () => DisplayModeManager.SetFullScreen(false));
+        InitDisplayButton(fullscreenButton, () => DisplayModeManager.SetFullScreen(true));
+        InitDisplayButton(resolutionLeftButton, DisplayModeManager.SelectPreviousResolution);
+        InitDisplayButton(resolutionRightButton, DisplayModeManager.SelectNextResolution);
 
-    private void InitDisplayControls()
-    {
-        windowButton.onClick.AddListener(() => SetFullScreen(false));
-        fullscreenButton.onClick.AddListener(() => SetFullScreen(true));
-        resolutionLeftButton.onClick.AddListener(OnResolutionLeftButton);
-        resolutionRightButton.onClick.AddListener(OnResolutionRightButton);
         DisplayModeManager.Changed += RefreshDisplayModeButtons;
+        RefreshDisplayModeButtons();
     }
 
-    private void OnEnable()
+    private static void InitVolumeSlider(Slider slider, TMP_Text label, float volume, System.Action<float> setVolume)
     {
-        backInputAction.Enable();
-    }
+        void UpdateLabel(float value) => label.text = Mathf.RoundToInt(value * 100f).ToString();
 
-    private void OnDisable()
-    {
-        backInputAction.Disable();
-    }
-
-    private void Update()
-    {
-        if (backInputAction.WasPressedThisFrame())
+        slider.SetValueWithoutNotify(volume);
+        UpdateLabel(volume);
+        slider.onValueChanged.AddListener(value =>
         {
-            if (resetConfirmationPopup.IsOpen)
-            {
-                CloseResetConfirmation();
-                return;
-            }
-
-            Close();
-        }
+            setVolume(value);
+            UpdateLabel(value);
+        });
     }
 
-    private void Open()
+    private static void InitDisplayButton(Button button, System.Action apply)
     {
-        bgmSlider.SetValueWithoutNotify(GameManager.Instance.Sound.BgmVolume);
-        sfxSlider.SetValueWithoutNotify(GameManager.Instance.Sound.SfxVolume);
-        UpdateBgmValue(GameManager.Instance.Sound.BgmVolume);
-        UpdateSfxValue(GameManager.Instance.Sound.SfxVolume);
-        if (!DisplayModeManager.IsMobile)
-            RefreshDisplayModeButtons();
-        gameObject.SetActive(true);
-    }
-
-    private void OpenResetConfirmation()
-    {
-        GameManager.Instance.Sound.PlaySFX(Definitions.SoundType.Select);
-        resetConfirmationPopup.Open(ConfirmReset);
-    }
-
-    private void ConfirmReset()
-    {
-        SaveManager.Reset();
-        GameManager.Instance.ResetStageSelection();
-        ReturnToGameStartScreen();
-    }
-
-    private void CloseResetConfirmation()
-    {
-        resetConfirmationPopup.Close();
-    }
-
-    private void OnBgmSlider(float value)
-    {
-        GameManager.Instance.Sound.SetBgmVolume(value);
-        UpdateBgmValue(value);
-    }
-
-    private void OnSfxSlider(float value)
-    {
-        GameManager.Instance.Sound.SetSfxVolume(value);
-        UpdateSfxValue(value);
-    }
-
-    private void UpdateBgmValue(float value)
-    {
-        bgmValue.text = Mathf.RoundToInt(value * 100f).ToString();
-    }
-
-    private void UpdateSfxValue(float value)
-    {
-        sfxValue.text = Mathf.RoundToInt(value * 100f).ToString();
-    }
-    
-    private void SetFullScreen(bool fullScreen)
-    {
-        GameManager.Instance.Sound.PlaySFX(Definitions.SoundType.Select);
-        DisplayModeManager.SetFullScreen(fullScreen);
-    }
-
-    private void OnResolutionLeftButton()
-    {
-        GameManager.Instance.Sound.PlaySFX(Definitions.SoundType.Select);
-        DisplayModeManager.SelectPreviousResolution();
-    }
-
-    private void OnResolutionRightButton()
-    {
-        GameManager.Instance.Sound.PlaySFX(Definitions.SoundType.Select);
-        DisplayModeManager.SelectNextResolution();
+        button.onClick.AddListener(() =>
+        {
+            PlaySelectSound();
+            apply();
+        });
     }
 
     private void RefreshDisplayModeButtons()
@@ -170,42 +62,9 @@ public class UI_Options : MonoBehaviour
         resolutionValue.text = DisplayModeManager.ResolutionLabel;
     }
 
-    private void InitLanguageButtons()
-    {
-        for (var index = 0; index < Localization.SupportedLocales.Length; index++)
-        {
-            var button = Instantiate(languageButton, languageButtons);
-            button.Init(index);
-        }
-    }
-
-    private void Close()
-    {
-        if (isTransitioning)
-        {
-            return;
-        }
-
-        ReturnToGameStartScreen();
-    }
-
-    private void ReturnToGameStartScreen()
-    {
-        GameManager.Instance.Sound.PlaySFX(Definitions.SoundType.Select);
-        if (gameObject.scene.name == Definitions.OptionSceneName)
-        {
-            isTransitioning = true;
-            FindFirstObjectByType<UI_Lobby>().RestoreAfterOptionsClose();
-            SceneManager.UnloadSceneAsync(Definitions.OptionSceneName);
-            return;
-        }
-
-        gameObject.SetActive(false);
-    }
-
-    private void OnDestroy()
+    protected override void OnDestroy()
     {
         DisplayModeManager.Changed -= RefreshDisplayModeButtons;
-        backInputAction.Dispose();
+        base.OnDestroy();
     }
 }

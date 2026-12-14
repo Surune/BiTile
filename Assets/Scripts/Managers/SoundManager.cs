@@ -5,18 +5,20 @@ public class SoundManager
 {
     private const string BgmVolumeKey = "BGM_VOLUME";
     private const string SfxVolumeKey = "SFX_VOLUME";
-    private const float DefaultBgmVolume = 0.5f;
-    private const float DefaultSfxVolume = 0.5f;
+    private const string BgmMutedKey = "BGM_MUTED";
+    private const string SfxMutedKey = "SFX_MUTED";
+    private const float DefaultVolume = 0.5f;
 
     private readonly AudioSource[] audioSources = new AudioSource[(int)Definitions.Sound.MaxCount];
     private SoundDictionary soundDictionary;
-    private bool bgmOn;
-    private bool sfxOn;
-    private float bgmVolume;
-    private float sfxVolume;
 
-    public float BgmVolume => bgmVolume;
-    public float SfxVolume => sfxVolume;
+    private AudioSource BgmSource => audioSources[(int)Definitions.Sound.Bgm];
+    private AudioSource SfxSource => audioSources[(int)Definitions.Sound.Effect];
+
+    public float BgmVolume => BgmSource.volume;
+    public float SfxVolume => SfxSource.volume;
+    public bool BgmMuted => BgmSource.mute;
+    public bool SfxMuted => SfxSource.mute;
 
     public void Init(SoundDictionary dictionary)
     {
@@ -54,13 +56,43 @@ public class SoundManager
             }
         }
 
-        audioSources[(int)Definitions.Sound.Bgm].loop = true;
-            
-        bgmVolume = PlayerPrefs.GetFloat(BgmVolumeKey, DefaultBgmVolume);
-        audioSources[(int)Definitions.Sound.Bgm].volume = bgmVolume;
+        BgmSource.loop = true;
+        RestoreSettings(BgmSource, BgmVolumeKey, BgmMutedKey);
+        RestoreSettings(SfxSource, SfxVolumeKey, SfxMutedKey);
+    }
 
-        sfxVolume = PlayerPrefs.GetFloat(SfxVolumeKey, DefaultSfxVolume);
-        audioSources[(int)Definitions.Sound.Effect].volume = sfxVolume;
+    private static void RestoreSettings(AudioSource source, string volumeKey, string mutedKey)
+    {
+        source.volume = PlayerPrefs.GetFloat(volumeKey, DefaultVolume);
+        if (DisplayModeManager.IsMobile)
+            source.mute = source.volume == 0f || PlayerPrefs.GetInt(mutedKey) == 1;
+    }
+
+    public void SetBgmVolume(float volume) => SetVolume(BgmSource, BgmVolumeKey, volume);
+    public void SetSfxVolume(float volume) => SetVolume(SfxSource, SfxVolumeKey, volume);
+
+    private static void SetVolume(AudioSource source, string key, float volume)
+    {
+        source.volume = Mathf.Clamp01(volume);
+        PlayerPrefs.SetFloat(key, source.volume);
+        PlayerPrefs.Save();
+    }
+
+    public void ToggleBgmMute() => ToggleMute(BgmSource, BgmVolumeKey, BgmMutedKey);
+    public void ToggleSfxMute() => ToggleMute(SfxSource, SfxVolumeKey, SfxMutedKey);
+
+    private static void ToggleMute(AudioSource source, string volumeKey, string mutedKey)
+    {
+        // Older saves used zero volume for mute.
+        if (source.volume == 0f)
+        {
+            source.volume = DefaultVolume;
+            PlayerPrefs.SetFloat(volumeKey, DefaultVolume);
+        }
+
+        source.mute = !source.mute;
+        PlayerPrefs.SetInt(mutedKey, source.mute ? 1 : 0);
+        PlayerPrefs.Save();
     }
 
     public void PlayBGM(Definitions.SoundType soundType)
@@ -70,44 +102,18 @@ public class SoundManager
 
     public void PlayBGM(AudioClip audioClip)
     {
-        var audioSource = audioSources[(int)Definitions.Sound.Bgm];
-        if (audioSource.isPlaying && audioSource.clip == audioClip)
-        {
+        if (BgmSource.isPlaying && BgmSource.clip == audioClip)
             return;
-        }
 
-        if (audioSource.isPlaying)
-        {
-            audioSource.Stop();
-        }
-        
-        audioSource.volume = bgmVolume;
-        audioSource.clip = audioClip; 
-        audioSource.Play();
+        if (BgmSource.isPlaying)
+            BgmSource.Stop();
+
+        BgmSource.clip = audioClip;
+        BgmSource.Play();
     }
 
     public void PlaySFX(Definitions.SoundType soundType)
     {
-        var audioClip = soundDictionary.GetClip(soundType);
-        
-        var audioSource = audioSources[(int)Definitions.Sound.Effect];
-        audioSource.volume = sfxVolume;
-        audioSource.PlayOneShot(audioClip);
-    }
-
-    public void SetBgmVolume(float volume)
-    {
-        bgmVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(BgmVolumeKey, bgmVolume);
-        PlayerPrefs.Save();
-        audioSources[(int)Definitions.Sound.Bgm].volume = bgmVolume;
-    }
-
-    public void SetSfxVolume(float volume)
-    {
-        sfxVolume = Mathf.Clamp01(volume);
-        PlayerPrefs.SetFloat(SfxVolumeKey, sfxVolume);
-        PlayerPrefs.Save();
-        audioSources[(int)Definitions.Sound.Effect].volume = sfxVolume;
+        SfxSource.PlayOneShot(soundDictionary.GetClip(soundType));
     }
 }
