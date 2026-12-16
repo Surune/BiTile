@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -205,3 +206,4 @@ public class MapMaker : MonoBehaviour
         statusText.text = $"복사 완료\n{csv}";
     }
 }
+#endif

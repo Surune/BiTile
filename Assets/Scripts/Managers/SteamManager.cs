@@ -66,6 +66,7 @@ public class SteamManager : MonoBehaviour {
 		Instance.SetNormalStageProgressInternal(stage);
 	}
 
+#if UNITY_EDITOR
 	public static void ResetAchievements() {
 		if (!Initialized) {
 			return;
@@ -85,6 +86,7 @@ public class SteamManager : MonoBehaviour {
 	protected static void SteamAPIDebugTextHook(int nSeverity, System.Text.StringBuilder pchDebugText) {
 		Debug.LogWarning(pchDebugText);
 	}
+#endif
 
 #if UNITY_2019_3_OR_NEWER
 	// In case of disabled Domain Reload, reset static members before entering Play Mode.
@@ -195,6 +197,7 @@ public class SteamManager : MonoBehaviour {
 			s_instance = this;
 		}
 
+#if UNITY_EDITOR
 		if (!m_bInitialized) {
 			return;
 		}
@@ -205,6 +208,7 @@ public class SteamManager : MonoBehaviour {
 			m_SteamAPIWarningMessageHook = new SteamAPIWarningMessageHook_t(SteamAPIDebugTextHook);
 			SteamClient.SetWarningMessageHook(m_SteamAPIWarningMessageHook);
 		}
+#endif
 	}
 
 	// OnApplicationQuit gets called too early to shutdown the SteamAPI.
@@ -249,7 +253,9 @@ public class SteamManager : MonoBehaviour {
 	public static void SetNormalStageProgress(int stage) {
 	}
 
+#if UNITY_EDITOR
 	public static void ResetAchievements() {
 	}
+#endif
 #endif // !DISABLESTEAMWORKS
 }

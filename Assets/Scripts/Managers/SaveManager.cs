@@ -85,11 +85,13 @@ public static class SaveManager
         return true;
     }
 
+#if UNITY_EDITOR
     public static void ResetChapter(Definitions.GameMode mode, int chapterId)
     {
         Data.chapterProgresses.RemoveAll(progress => progress.mode == mode && progress.chapterId == chapterId);
         Save();
     }
+#endif
 
     public static void Reset()
     {

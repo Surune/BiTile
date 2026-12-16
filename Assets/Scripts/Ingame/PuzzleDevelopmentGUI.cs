@@ -1,16 +1,14 @@
+#if UNITY_EDITOR
 using UnityEngine;
 
-public class PuzzleDevelopmentGUI : MonoBehaviour
+public static class PuzzleDevelopmentGUI
 {
-#if UNITY_EDITOR
-    [SerializeField] private PuzzleBoard puzzleBoard;
-
-    private void OnGUI()
+    public static void Draw(PuzzleBoard puzzleBoard)
     {
         if (GUILayout.Button("Reload", GUILayout.Width(200f), GUILayout.Height(50f)))
         {
             puzzleBoard.ReloadLevelInfo();
         }
     }
-#endif
 }
+#endif

@@ -236,6 +236,11 @@ public class PuzzleBoard : MonoBehaviour
     }
 
 #if UNITY_EDITOR
+    private void OnGUI()
+    {
+        PuzzleDevelopmentGUI.Draw(this);
+    }
+
     public void ReloadLevelInfo()
     {
         stageRepository.Reload();
