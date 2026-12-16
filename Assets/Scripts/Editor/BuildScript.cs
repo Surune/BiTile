@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using Debug = UnityEngine.Debug;
 
@@ -119,25 +120,33 @@ public static class BuildScript
             .Select(scene => scene.path)
             .ToArray();
 
+        var targetGroup = BuildPipeline.GetBuildTargetGroup(buildTarget);
+        var namedTarget = NamedBuildTarget.FromBuildTargetGroup(targetGroup);
+        var previousBackend = PlayerSettings.GetScriptingBackend(namedTarget);
         var originalInfo = File.ReadAllBytes(BuildInfoPath);
         BuildReport report;
         try
         {
+            PlayerSettings.SetScriptingBackend(namedTarget, ScriptingImplementation.IL2CPP);
             File.WriteAllText(BuildInfoPath, gitHash);
             AssetDatabase.ImportAsset(BuildInfoPath);
             BuildPlayerOptions options = default;
             options.scenes = scenes;
             options.locationPathName = fullBuildPath;
             options.target = buildTarget;
-            options.targetGroup = BuildPipeline.GetBuildTargetGroup(buildTarget);
+            options.targetGroup = targetGroup;
             if (tapFun)
                 options.extraScriptingDefines = new[] { "TAPFUN", "DISABLESTEAMWORKS" };
             report = BuildPipeline.BuildPlayer(options);
         }
         finally
         {
+            PlayerSettings.SetScriptingBackend(namedTarget, previousBackend);
             File.WriteAllBytes(BuildInfoPath, originalInfo);
             AssetDatabase.ImportAsset(BuildInfoPath);
+            // A failed batch build can exit before Unity flushes the restored settings.
+            if (UnityEngine.Application.isBatchMode && previousBackend != ScriptingImplementation.IL2CPP)
+                AssetDatabase.SaveAssets();
         }
         if (report.summary.result != BuildResult.Succeeded)
         {
@@ -264,21 +273,19 @@ public static class BuildScript
             File.Delete(zipPath);
         }
 
-        if (tapFun)
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
         {
-            using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
             foreach (var file in Directory.EnumerateFiles(buildFolderPath, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(buildFolderPath, file).Replace('\\', '/');
-                if (relative.Contains("DoNotShip/") || Path.GetFileName(file) == "steam_api64.dll")
+                if (relative.Contains("DoNotShip/") ||
+                    relative.Contains("_BackUpThisFolder_ButDontShipItWithYourGame/") ||
+                    (tapFun && Path.GetFileName(file) == "steam_api64.dll"))
                     continue;
 
-                archive.CreateEntryFromFile(file, $"{TapFunTitle}/{relative}", CompressionLevel.Optimal);
+                var entry = tapFun ? $"{TapFunTitle}/{relative}" : relative;
+                archive.CreateEntryFromFile(file, entry, CompressionLevel.Optimal);
             }
-        }
-        else
-        {
-            ZipFile.CreateFromDirectory(buildFolderPath, zipPath, CompressionLevel.Optimal, false);
         }
 
         Debug.Log($"Windows ZIP created: {zipPath}");
