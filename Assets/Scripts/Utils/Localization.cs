@@ -88,6 +88,11 @@ public class Localization
 
     public string Get(string lkey)
     {
+        if (DisplayModeManager.IsMobile && textByKey.TryGetValue(lkey + "_MOBILE", out var mobileText))
+        {
+            return mobileText[currentLocale];
+        }
+
         return textByKey[lkey][currentLocale];
     }
 
